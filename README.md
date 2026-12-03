@@ -9,6 +9,10 @@
 
 The definitive React wrapper for the [SoundCloud HTML5 Widget API](https://developers.soundcloud.com/docs/api/html5-widget) — TypeScript-native, Promise-based getters, reactive `useSCWidget` hook, SSR-safe, zero runtime dependencies.
 
+Built and maintained by [the sub delta](https://www.thesubdelta.com), where it runs in production. See [all our open source SoundCloud libraries](https://www.thesubdelta.com/open-source).
+
+**Used in production:** the `SCWidget` component powers the player bar on [thesubdelta.com](https://www.thesubdelta.com).
+
 ---
 
 ## Demo
