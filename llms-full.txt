@@ -1,7 +1,7 @@
 # soundcloud-widget-react — Full Reference
 
 The definitive React wrapper for the SoundCloud HTML5 Widget API.
-Version: 2.2.0 | License: MIT | npm: soundcloud-widget-react
+Version: 2.2.1 | License: MIT | npm: soundcloud-widget-react
 Peer deps: react >= 17, react-dom >= 17 | Zero runtime dependencies
 Note: setVolume/getVolume use the Widget API's 0–100 range (not 0–1).
 React 17: the auto iframe id uses a counter fallback (no useId) — pass
@@ -487,3 +487,5 @@ NEW exports: `getOEmbed`, `resolveWidgetResource`, `trackResourceUrl`, `playlist
 
 - soundcloud-api-ts — pass `track.id` or `track.urn` to `trackId`. `getSoundCloudWidgetUrl()` fragments are decoded if passed as `url`.
 - soundcloud-api-ts-next — Next.js hooks + route handlers.
+
+Public SCWidgetEvents keys are unchanged. The adapter translates progress, download, buy and share events to the player’s wire names. onReady runs on initial readiness and completed reloads. Avoid unconditional load() calls inside onReady.

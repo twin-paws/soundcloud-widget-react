@@ -4,6 +4,15 @@ All notable changes to `soundcloud-widget-react` are documented here.
 
 ---
 
+## [2.2.1] — 2026-12-22
+
+### Fixed
+
+- Restore playback and loading progress, buy and download clicks, and share panel events. Existing `SCWidgetEvents` values and `onEvent` keys remain compatible.
+- Fire `onReady` once for the current load and preserve the caller's load callback. Ignore stale completions after a newer load or unmount. Refresh hook metadata and reset playback progress on reload.
+- Preserve custom colors and resource URLs with nested query parameters when changing props or calling `load()`.
+- Keep the `useSCWidget` ref type compatible with React 18 and 19.
+
 ## [2.2.0] — 2026-08-17
 
 ### Added

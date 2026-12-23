@@ -18,7 +18,7 @@ The definitive TypeScript-native React wrapper for the SoundCloud HTML5 Widget A
 ## Package
 
 - npm: soundcloud-widget-react
-- Version: 2.2.0
+- Version: 2.2.1
 - License: MIT
 - Peer deps: react >= 17, react-dom >= 17 (React 17: auto iframe id uses a counter fallback — pass iframeId explicitly if you SSR on 17)
 - Zero runtime dependencies
@@ -102,7 +102,7 @@ CSP: `frame-src https://w.soundcloud.com; script-src https://w.soundcloud.com;`
 - Script loaded once (singleton promise), deduped across multiple widget instances on the same page
 - Script load failure (network/CSP/timeout on both first inject and existing-tag poll) surfaced via console.error; the singleton resets so a later mount retries. SC.Widget() throw retries a few times.
 - Callbacks use stable refs — handlers update without re-binding the widget API
-- The iframe src is frozen at the first real source; URL/param changes go through widget.load() ONLY — no iframe reload, no flicker (url/param changes before the script is ready are applied at init)
+- The iframe src is frozen at the first real source; URL/param changes go through widget.load() ONLY — no React remount (url/param changes before the script is ready are applied at init)
 - Missing trackId/playlistId/url: render nothing (no throw)
 - onReady and onEvent[READY] are both called (additive, not exclusive)
 - hidden prop renders 1×1 invisible iframe (position:absolute, visibility:hidden, pointerEvents:none)
@@ -118,3 +118,5 @@ CSP: `frame-src https://w.soundcloud.com; script-src https://w.soundcloud.com;`
 
 - soundcloud-api-ts (github.com/twin-paws/soundcloud-api-ts): TypeScript-first SoundCloud REST API client — tracks, users, playlists, OAuth. Prefer `<SCWidget trackId={track.id} />`. `getSoundCloudWidgetUrl()` is a pre-encoded fragment; if passed as `url` it is decoded automatically.
 - soundcloud-api-ts-next (github.com/twin-paws/soundcloud-api-ts-next): Next.js integration: React hooks, secure API routes, OAuth PKCE, RSC helpers
+
+Public SCWidgetEvents keys are unchanged. The adapter translates progress, download, buy and share events to the player’s wire names. onReady runs on initial readiness and completed reloads. Avoid unconditional load() calls inside onReady.

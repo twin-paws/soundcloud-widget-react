@@ -40,6 +40,7 @@ export function useSCWidget(): UseSCWidgetResult {
   }, []);
 
   const onReady = useCallback(async (_ctx: { widget: SCWidgetInstance }) => {
+    setState((s) => ({ ...s, isPlaying: false, positionMs: 0 }));
     await refreshSound({ isReady: true });
   }, [refreshSound]);
 

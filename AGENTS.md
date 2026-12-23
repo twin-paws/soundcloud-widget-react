@@ -1,6 +1,6 @@
 # AGENTS.md — soundcloud-widget-react
 
-Instructions for AI coding agents using this package (v2.2.0).
+Instructions for AI coding agents using this package (v2.2.1).
 
 ## Setup
 
@@ -70,3 +70,5 @@ CSP: `frame-src https://w.soundcloud.com; script-src https://w.soundcloud.com;`
 
 - [soundcloud-api-ts](https://github.com/twin-paws/soundcloud-api-ts) — REST client; pass `track.id` or `track.urn` into `trackId`
 - [soundcloud-api-ts-next](https://github.com/twin-paws/soundcloud-api-ts-next) — Next.js hooks + route handlers
+
+Public SCWidgetEvents keys are unchanged. The adapter translates progress, download, buy and share events to the player’s wire names. onReady runs on initial readiness and completed reloads. Avoid unconditional load() calls inside onReady.

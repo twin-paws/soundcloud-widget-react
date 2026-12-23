@@ -41,7 +41,9 @@ export function createMockWidget() {
   return {
     widget,
     emit(event: string, payload?: unknown) {
-      for (const l of [...(listeners.get(event) ?? [])]) l(payload);
+      const handlers = listeners.get(event) ?? [];
+      if (event === "ready") listeners.delete(event);
+      for (const l of [...handlers]) l(payload);
     },
     boundEvents: () => [...listeners.keys()],
   };

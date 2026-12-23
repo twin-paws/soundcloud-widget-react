@@ -26,13 +26,31 @@ declare global {
   }
 }
 
+// Keep the public enum stable while subscribing to SC.Widget.Events wire names.
+const wireEvents = new Map<string, string>([
+  [SCWidgetEvents.PLAY_PROGRESS, "playProgress"],
+  [SCWidgetEvents.LOAD_PROGRESS, "loadProgress"],
+  [SCWidgetEvents.CLICK_BUY, "buyClicked"],
+  [SCWidgetEvents.CLICK_DOWNLOAD, "downloadClicked"],
+  [SCWidgetEvents.OPEN_SHARE_PANEL, "sharePanelOpened"],
+]);
+
 /** Public widget: `load()` accepts camelCase params (raw SC API is snake_case). */
-function adaptWidget(widget: SCWidgetInstance): SCWidgetInstance {
+function adaptWidget(
+  widget: SCWidgetInstance,
+  nextReady: (callback?: () => void) => () => void,
+): SCWidgetInstance {
   return {
-    bind: (eventName, listener) => widget.bind(eventName, listener),
-    unbind: (eventName) => widget.unbind(eventName),
+    bind: (eventName, listener) => widget.bind(wireEvents.get(eventName) ?? eventName, listener),
+    unbind: (eventName) => widget.unbind(wireEvents.get(eventName) ?? eventName),
     load: (url, options) => {
-      widget.load(url, buildLoadParams(options, options?.callback) as Parameters<SCWidgetInstance["load"]>[1]);
+      if (!url) return;
+      const { color, ...params } = buildLoadParams(options, nextReady(options?.callback));
+      // api.js inserts the resource directly after "?url=" and coerces all
+      // options except start_track to booleans. Keep color in the query.
+      const resource = /[&#+%]/.test(url) ? encodeURIComponent(url) : url;
+      const query = color === undefined ? resource : resource + "&color=" + encodeURIComponent(String(color));
+      widget.load(query, params);
     },
     play: () => widget.play(),
     pause: () => widget.pause(),
@@ -186,15 +204,25 @@ export const SCWidget = forwardRef<SCWidgetRef, SCWidgetProps>(
           console.error("[SCWidget] SC.Widget() threw — SC API not ready?", err);
           return;
         }
-        const widget = adaptWidget(raw);
+        // The player clears READY listeners after the initial load. Later
+        // navigations signal readiness via load's callback instead.
+        let generation = 0;
+        const nextReady = (callback?: () => void) => {
+          const id = ++generation;
+          return () => {
+            if (cancelled || id !== generation) return;
+            generation++;
+            callbacksRef.current.onReady?.({ widget });
+            callbacksRef.current.onEvent?.[SCWidgetEvents.READY]?.(undefined);
+            callback?.();
+          };
+        };
+        const widget = adaptWidget(raw, nextReady);
         widgetRef.current = widget;
         initializedRef.current = true;
 
         const handlers: Array<[string, (e?: SCAudioEventPayload) => void]> = [
-          [SCWidgetEvents.READY, () => {
-            callbacksRef.current.onReady?.({ widget });
-            callbacksRef.current.onEvent?.[SCWidgetEvents.READY]?.(undefined);
-          }],
+          [SCWidgetEvents.READY, nextReady()],
           [SCWidgetEvents.PLAY, (e) => {
             const payload = e as SCAudioEventPayload;
             callbacksRef.current.onPlay?.(payload);
@@ -251,7 +279,6 @@ export const SCWidget = forwardRef<SCWidgetRef, SCWidgetProps>(
         // iframe src is stale — catch up through the widget API.
         const latest = latestLoadRef.current;
         if (latest.url && buildIframeSrc(latest.url, latest.params) !== initialSrc) {
-          // READY (not load callback) fires onReady — avoids a double call.
           widget.load(latest.url, latest.params);
         }
 

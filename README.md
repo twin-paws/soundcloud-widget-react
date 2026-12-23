@@ -102,7 +102,7 @@ export default function App() {
 
 Prefer **`trackId` / `playlistId`** from `soundcloud-api-ts` (`track.id` or `track.urn`). That embeds the official Widget resource (`https://api.soundcloud.com/tracks/{id}`) — the same URL SoundCloud's oEmbed iframe uses. `url` still works for a permalink, an API resource, a full player iframe `src`, or a `getSoundCloudWidgetUrl()` fragment.
 
-If none of `trackId`, `playlistId`, or `url` is set, the component renders nothing (so `<SCWidget trackId={track?.id} />` can wait for data). Changing the source or any player param later does **not** reload the iframe; the component routes changes through `widget.load()`.
+If none of `trackId`, `playlistId`, or `url` is set, the component renders nothing (so `<SCWidget trackId={track?.id} />` can wait for data). Later source and parameter changes use `widget.load()` on the existing iframe. SoundCloud navigates that iframe once per load.
 
 ---
 
@@ -139,7 +139,7 @@ If none of `trackId`, `playlistId`, or `url` is set, the component renders nothi
 | `liking` | `boolean` | — | Show like button * |
 | `showComments` | `boolean` | — | Show comments * |
 | `hideRelated` | `boolean` | — | Hide related tracks * |
-| `onReady` | `(ctx: { widget: SCWidgetInstance }) => void` | — | Fired when widget is ready. `widget.load()` accepts camelCase `SCWidgetParams` (translated to official snake_case). |
+| `onReady` | `(ctx: { widget: SCWidgetInstance }) => void` | — | Fired on initial readiness and once per completed reload. `widget.load()` accepts camelCase `SCWidgetParams` (translated to official snake_case). |
 | `onPlay` | `(e: SCAudioEventPayload) => void` | — | Fired on play |
 | `onPause` | `(e: SCAudioEventPayload) => void` | — | Fired on pause |
 | `onFinish` | `(e: SCAudioEventPayload) => void` | — | Fired when track finishes |
@@ -244,6 +244,7 @@ import { SCWidgetEvents } from "soundcloud-widget-react";
 // SCWidgetEvents.PAUSE            = "pause"
 // SCWidgetEvents.FINISH           = "finish"
 // SCWidgetEvents.SEEK             = "seek"
+// Public keys stay snake_case. The wrapper translates to SoundCloud’s event names.
 // SCWidgetEvents.PLAY_PROGRESS    = "play_progress"
 // SCWidgetEvents.LOAD_PROGRESS    = "load_progress"
 // SCWidgetEvents.CLICK_BUY        = "click_buy"

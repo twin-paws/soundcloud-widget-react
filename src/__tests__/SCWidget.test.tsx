@@ -10,7 +10,11 @@ import type { SCWidgetRef, SCAudioEventPayload } from "../types";
 import { installSC, type MockWidget } from "./helpers";
 
 const URL = "https://soundcloud.com/artist/track";
-const ALL_EVENTS = Object.values(SCWidgetEvents);
+// Wire values from SC.Widget.Events, independent of the public React enum.
+const ALL_EVENTS = [
+  "ready", "play", "pause", "finish", "seek", "error", "playProgress",
+  "loadProgress", "buyClicked", "downloadClicked", "sharePanelOpened",
+];
 
 let sc: ReturnType<typeof installSC>;
 
@@ -164,12 +168,10 @@ describe("url/param changes go through widget.load()", () => {
     const mock = lastWidget();
     rerender(<SCWidget url={URL} color="00a99d" />);
     await flush();
-    await waitFor(() =>
-      expect(mock.widget.load).toHaveBeenCalledWith(
-        URL,
-        expect.objectContaining({ color: "00a99d" })
-      )
-    );
+    expect(mock.widget.load).toHaveBeenCalledTimes(1);
+    const [resource, options] = mock.widget.load.mock.calls[0];
+    expect(new URLSearchParams("url=" + resource).get("color")).toBe("00a99d");
+    expect(options).not.toHaveProperty("color");
   });
 });
 
@@ -331,4 +333,97 @@ describe("imperative ref API", () => {
     await expect(ref.current!.getDurationAsync()).resolves.toBe(0);
     await expect(ref.current!.isPausedAsync()).resolves.toBe(true);
   });
+});
+
+describe("SoundCloud player protocol", () => {
+  it.each([
+    ["playProgress", "play_progress", "onPlayProgress"],
+    ["loadProgress", "load_progress", "onLoadProgress"],
+    ["buyClicked", "click_buy", "onClickBuy"],
+    ["downloadClicked", "click_download", "onClickDownload"],
+    ["sharePanelOpened", "open_share_panel", "onOpenSharePanel"],
+  ] as const)("forwards %s to both listener styles", async (wire, key, prop) => {
+    const named = vi.fn();
+    const generic = vi.fn();
+    render(<SCWidget url={URL} {...{ [prop]: named }} onEvent={{ [key]: generic }} />);
+    await flush();
+    lastWidget().emit(wire, { currentPosition: 3200 });
+    expect(named).toHaveBeenCalledTimes(1);
+    expect(generic).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps public bind/unbind and passes native names through", async () => {
+    const onReady = vi.fn();
+    render(<SCWidget url={URL} onReady={onReady} />);
+    await flush();
+    const raw = lastWidget();
+    raw.emit("ready");
+    const widget = onReady.mock.calls[0][0].widget;
+    const listener = vi.fn();
+    widget.bind(SCWidgetEvents.PLAY_PROGRESS, listener);
+    raw.emit("playProgress");
+    widget.unbind(SCWidgetEvents.PLAY_PROGRESS);
+    raw.emit("playProgress");
+    widget.bind("downloadClicked", listener);
+    raw.emit("downloadClicked");
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps color and nested URL parameters intact in the player load serializer", async () => {
+    const ref = createRef<SCWidgetRef>();
+    render(<SCWidget ref={ref} url={URL} />);
+    await flush();
+    const url = URL + "?secret_token=s-123&other=a%20b#t=5";
+    ref.current!.load(url, { color: "#00a99d", startTrack: 2, autoPlay: false });
+    const [resource, options] = lastWidget().widget.load.mock.calls[0];
+    // api.js concatenates the resource verbatim and coerces non-index options to booleans.
+    const query = Object.entries(options).map(([k, v]) =>
+      k + "=" + (k === "start_track" ? Number(v) : Boolean(v))).join("&");
+    const { searchParams } = new globalThis.URL("https://w.soundcloud.com/player/?url=" + resource + "&" + query);
+    expect(searchParams.get("url")).toBe(url);
+    expect(searchParams.getAll("color")).toEqual(["#00a99d"]);
+    expect(searchParams.get("start_track")).toBe("2");
+    expect(searchParams.get("auto_play")).toBe("false");
+  });
+
+  it("reports readiness once per current load and ignores obsolete callbacks", async () => {
+    const ready = vi.fn();
+    const generic = vi.fn();
+    const callback = vi.fn();
+    const ref = createRef<SCWidgetRef>();
+    const { rerender, unmount } = render(<SCWidget ref={ref} url={URL} onReady={ready} />);
+    await flush();
+    const raw = lastWidget();
+    raw.emit("ready");
+    rerender(<SCWidget ref={ref} url={URL + "-2"} onReady={ready} onEvent={{ ready: generic }} />);
+    await flush();
+    const complete = (i: number) => raw.widget.load.mock.calls[i][1].callback();
+    complete(0);
+    complete(0);
+    expect(ready).toHaveBeenCalledTimes(2);
+    ref.current!.load(URL + "-3", { callback });
+    ref.current!.load(URL + "-4", { callback });
+    complete(1);
+    complete(2);
+    expect(ready).toHaveBeenCalledTimes(3);
+    expect(generic).toHaveBeenCalledTimes(2);
+    expect(callback).toHaveBeenCalledTimes(1);
+    ref.current!.load(URL + "-5", { callback });
+    unmount();
+    complete(3);
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("does not deliver the initial READY after a newer load starts", async () => {
+  const onReady = vi.fn();
+  const ref = createRef<SCWidgetRef>();
+  render(<SCWidget ref={ref} url={URL} onReady={onReady} />);
+  await flush();
+  const mock = lastWidget();
+  ref.current!.load(URL + "-new");
+  mock.emit("ready");
+  expect(onReady).not.toHaveBeenCalled();
+  mock.widget.load.mock.calls[0][1].callback();
+  expect(onReady).toHaveBeenCalledTimes(1);
 });

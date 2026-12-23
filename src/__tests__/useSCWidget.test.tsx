@@ -14,11 +14,11 @@ beforeEach(() => {
   sc = installSC();
 });
 
-function Harness() {
+function Harness({ url = URL }: { url?: string }) {
   const { ref, state, props } = useSCWidget();
   return (
     <>
-      <SCWidget ref={ref} url={URL} {...props} />
+      <SCWidget ref={ref} url={url} {...props} />
       <output data-testid="state">
         {JSON.stringify({
           isReady: state.isReady,
@@ -85,7 +85,7 @@ it("updates positionMs on SEEK (e.g. seeking while paused)", async () => {
 it("updates positionMs on PLAY_PROGRESS", async () => {
   const mock = await mountHarness();
   await act(async () =>
-    mock.emit(SCWidgetEvents.PLAY_PROGRESS, {
+    mock.emit("playProgress", {
       relativePosition: 0.1,
       loadProgress: 0.5,
       currentPosition: 12345,
@@ -180,4 +180,20 @@ it("hook callbacks compose with consumer-provided handlers via onEvent", async (
   );
   expect(consumerOnPlay).toHaveBeenCalledTimes(1);
   expect(readState().isPlaying).toBe(true);
+});
+
+it("refreshes the paused track metadata and resets progress after load", async () => {
+  const { rerender } = render(<Harness />);
+  await act(async () => {});
+  const mock = sc.created[0];
+  await act(async () => mock.emit("ready"));
+  await act(async () => mock.emit("play", { currentPosition: 3000 }));
+  expect(readState()).toMatchObject({ isPlaying: true, positionMs: 3000 });
+  mock.widget.getCurrentSound.mockImplementation(cb => cb({ ...sound, title: "Another song" }));
+  mock.widget.getDuration.mockImplementation(cb => cb(50000));
+  rerender(<Harness url={URL + "-next"} />);
+  await act(async () => mock.widget.load.mock.calls[0][1].callback());
+  expect(readState()).toMatchObject({
+    isReady: true, isPlaying: false, positionMs: 0, title: "Another song", durationMs: 50000,
+  });
 });
